@@ -30,6 +30,8 @@ const quackWith = (p: Poll): Quack => ({
   user: { id: "u1", name: "Duck", username: "duck" },
   parentId: null,
   replyCount: 0,
+  likeCount: 0,
+  likedByMe: false,
   isDeleted: false,
   poll: p,
 })

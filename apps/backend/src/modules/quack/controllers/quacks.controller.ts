@@ -11,6 +11,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
   UsePipes,
@@ -24,6 +25,7 @@ import {
 } from '@nestjs/swagger';
 import { CreateQuackDto } from './dto/create-quack.dto';
 import { CreateReplyDto } from './dto/create-reply.dto';
+import { LikeResponseDto } from './dto/like.response.dto';
 import { ListQuacksQuery } from './dto/list-quacks.query';
 import { QuackResponseDto } from './dto/quack.response.dto';
 
@@ -131,5 +133,41 @@ export class QuacksController {
   @ApiResponse({ status: 404, description: 'Quack not found' })
   async remove(@User() user: Identity, @Param('id') id: string): Promise<void> {
     await this.quacksService.deleteQuack(user, id);
+  }
+
+  @Put(':id/like')
+  @ApiOperation({
+    summary:
+      'Like a quack or reply as the signed-in user. Liking twice is a no-op.',
+  })
+  @ApiResponse({ status: 200, type: LikeResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 404, description: 'Quack not found' })
+  @ApiResponse({ status: 409, description: 'The quack was deleted' })
+  async like(
+    @User() user: Identity,
+    @Param('id') id: string,
+  ): Promise<LikeResponseDto> {
+    return LikeResponseDto.fromDomain(
+      await this.quacksService.likeQuack(user, id),
+    );
+  }
+
+  @Delete(':id/like')
+  @ApiOperation({
+    summary:
+      "Take back the signed-in user's like. Without a like it is a no-op.",
+  })
+  @ApiResponse({ status: 200, type: LikeResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 404, description: 'Quack not found' })
+  @ApiResponse({ status: 409, description: 'The quack was deleted' })
+  async unlike(
+    @User() user: Identity,
+    @Param('id') id: string,
+  ): Promise<LikeResponseDto> {
+    return LikeResponseDto.fromDomain(
+      await this.quacksService.unlikeQuack(user, id),
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { UserRole } from '@/generated/prisma/client';
-import { Mood, Quack } from '@/modules/quack/domain/quack';
+import { LikeState, Mood, Quack } from '@/modules/quack/domain/quack';
 import { QuackRepository } from '@/modules/quack/repositories/quack.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import {
@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  NotImplementedException,
 } from '@nestjs/common';
 
 // Lower-case and strip diacritics so "kocka" matches "Kočka".
@@ -105,4 +106,15 @@ export class QuacksService {
     }
     await this.quackRepository.deleteQuack(quackId);
   }
+
+  /* eslint-disable @typescript-eslint/no-unused-vars -- stubs until likes are implemented */
+  // The like always belongs to the session user (cases.md, docs/adr/0002).
+  async likeQuack(_user: Identity, _quackId: string): Promise<LikeState> {
+    throw new NotImplementedException('not implemented');
+  }
+
+  async unlikeQuack(_user: Identity, _quackId: string): Promise<LikeState> {
+    throw new NotImplementedException('not implemented');
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
 }

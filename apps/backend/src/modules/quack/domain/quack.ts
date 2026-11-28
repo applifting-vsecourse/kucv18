@@ -22,10 +22,19 @@ export type Quack = {
   deletedAt: Date | null;
   // counted on read, never stored
   replyCount: number;
+  // counted on read (docs/adr/0002); 0 and false on a tombstone
+  likeCount: number;
+  // whether the viewer (the session user) liked it
+  likedByMe: boolean;
   createdAt: Date;
   updatedAt: Date;
   user?: QuackAuthor;
   poll?: Poll | null;
   // only loaded when a thread is read
   replies?: Quack[];
+};
+
+export type LikeState = {
+  likeCount: number;
+  likedByMe: boolean;
 };

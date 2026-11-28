@@ -40,7 +40,18 @@ export const quackSchema = z.object({
   poll: pollSchema.nullable(),
   // Counted by the server on every read.
   replyCount: z.number().int().nonnegative(),
+  // Counted by the server on every read (docs/adr/0002). 0 and false on a
+  // deleted quack.
+  likeCount: z.number().int().nonnegative(),
+  // Whether the signed-in user liked it.
+  likedByMe: z.boolean(),
   isDeleted: z.boolean(),
+})
+
+// PUT and DELETE /quacks/:id/like answer with the quack's new like state.
+export const likeStateSchema = z.object({
+  likeCount: z.number().int().nonnegative(),
+  likedByMe: z.boolean(),
 })
 
 // GET /quacks/:id: the quack (or its tombstone) with its replies, oldest first.
@@ -53,4 +64,5 @@ export const quacksSchema = z.array(quackSchema)
 export type PollOption = z.infer<typeof pollOptionSchema>
 export type Poll = z.infer<typeof pollSchema>
 export type Quack = z.infer<typeof quackSchema>
+export type LikeState = z.infer<typeof likeStateSchema>
 export type QuackThread = z.infer<typeof quackThreadSchema>

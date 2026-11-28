@@ -9,7 +9,7 @@ import {
   pollInclude,
   PrismaPollWithCounts,
 } from '@/modules/poll/repositories/poll.mapper';
-import { Mood, Quack } from '@/modules/quack/domain/quack';
+import { LikeState, Mood, Quack } from '@/modules/quack/domain/quack';
 import { Injectable } from '@nestjs/common';
 
 type PrismaQuackRow = PrismaQuack & {
@@ -27,6 +27,9 @@ const mapPrismaQuackToDomain = (quack: PrismaQuackRow): Quack => ({
   parentId: quack.parentId,
   deletedAt: quack.deletedAt,
   replyCount: quack._count?.replies ?? 0,
+  // TODO(likes): stub, counted from the likes table (docs/adr/0002)
+  likeCount: 0,
+  likedByMe: false,
   createdAt: quack.createdAt,
   updatedAt: quack.updatedAt,
   user: quack.user
@@ -188,4 +191,22 @@ export class QuackRepository {
       }
     });
   }
+
+  /* eslint-disable @typescript-eslint/no-unused-vars -- stubs until likes are implemented */
+  // Likes (docs/adr/0002). Stubs until likes are implemented.
+
+  // Adds the user's like; a second like from the same user is a no-op.
+  async addLike(_quackId: string, _userId: string): Promise<void> {
+    throw new Error('not implemented');
+  }
+
+  // Removes the user's like, if there is one. Other people's likes stay.
+  async removeLike(_quackId: string, _userId: string): Promise<void> {
+    throw new Error('not implemented');
+  }
+
+  async getLikeState(_quackId: string, _viewerId: string): Promise<LikeState> {
+    throw new Error('not implemented');
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
 }
