@@ -6,6 +6,7 @@ import { MOOD_LABELS } from "@/lib/moods"
 
 import type { Quack } from "@/features/quack/api/quackSchemas"
 import { QuackDeleteButton } from "@/features/quack/components/QuackDeleteButton"
+import { QuackLikeButton } from "@/features/quack/components/QuackLikeButton"
 import { QuackPoll } from "@/features/quack/components/QuackPoll"
 import { UsersName } from "@/features/quack/components/UsersName"
 import { UsersUserName } from "@/features/quack/components/UsersUserName"
@@ -14,12 +15,15 @@ type QuackItemProps = {
   quack: Quack
   // Convenience only — the server refuses deletes of other people's quacks.
   canDelete?: boolean
+  // Signed in: shows the like button. Without it (the signed-out preview,
+  // tests) the item shows no like button.
+  canLike?: boolean
   // Renders a link to a thread page. Passed in by the route, which owns the
   // router; without it the item shows no link (lists, tests).
   renderThreadLink?: (quackId: string, label: string) => ReactNode
 }
 
-export function QuackItem({ quack, canDelete, renderThreadLink }: QuackItemProps) {
+export function QuackItem({ quack, canDelete, canLike, renderThreadLink }: QuackItemProps) {
   const replyLabel = quack.replyCount === 1 ? "1 reply" : `${quack.replyCount} replies`
 
   // A deleted quack kept for its replies: no content, no author, no date.
@@ -75,7 +79,18 @@ export function QuackItem({ quack, canDelete, renderThreadLink }: QuackItemProps
         </div>
         <p className="text-sm break-words whitespace-pre-line">{quack.text}</p>
         {quack.poll ? <QuackPoll poll={quack.poll} /> : null}
-        {threadLink ? <div className="text-sm">{threadLink}</div> : null}
+        {canLike || threadLink ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {canLike ? (
+              <QuackLikeButton
+                quackId={quack.id}
+                likeCount={quack.likeCount}
+                likedByMe={quack.likedByMe}
+              />
+            ) : null}
+            {threadLink ? <div className="text-sm">{threadLink}</div> : null}
+          </div>
+        ) : null}
       </div>
 
       {canDelete ? (

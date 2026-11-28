@@ -50,3 +50,132 @@ jobs:
 
       - name: Build frontend
         run: pnpm frontend build
+
+  # Backend integration tests (*.int-spec.ts): real HTTP requests against the
+  # real backend on a real Postgres. The tests create and migrate their own
+  # `quacker_test` database on this server.
+  test-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: quacker
+          POSTGRES_PASSWORD: quacker
+          POSTGRES_DB: quacker
+        # Same port as our local Docker Postgres, so .env.example works as is.
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U quacker"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create env files
+        run: pnpm env:check
+
+      - name: Generate Prisma client
+        run: pnpm backend prisma:generate
+
+      - name: Integration tests
+        run: pnpm backend test:int
+
+  # End-to-end: the whole app (database, backend, built frontend) and our
+  # Playwright tests from apps/frontend/e2e, in a real browser.
+  test-e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: quacker
+          POSTGRES_PASSWORD: quacker
+          POSTGRES_DB: quacker
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U quacker"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create env files
+        run: pnpm env:check
+
+      - name: Migrate and seed the database
+        run: |
+          pnpm backend prisma:generate
+          pnpm backend migrate
+          pnpm backend seed
+
+      - name: Build
+        run: |
+          pnpm backend build
+          pnpm frontend build
+
+      - name: Install Playwright browser
+        run: pnpm frontend exec playwright install --with-deps chromium
+
+      - name: Start backend and frontend
+        run: |
+          (cd apps/backend && node --env-file=.env dist/main > ../../backend.log 2>&1 &)
+          (pnpm frontend exec vite preview --port 3050 --strictPort > frontend.log 2>&1 &)
+          for url in http://localhost:4050/api/auth/ok http://localhost:3050; do
+            for i in $(seq 1 60); do
+              curl -fsS -o /dev/null "$url" && break
+              [ "$i" = 60 ] && { echo "$url did not come up"; cat backend.log frontend.log; exit 1; }
+              sleep 1
+            done
+          done
+
+      - name: End-to-end tests
+        run: pnpm frontend e2e
+
+      - name: Server logs
+        if: failure()
+        run: cat backend.log frontend.log
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/frontend/playwright-report
+          retention-days: 7
+
+  # Tests are the spec. A PR may add tests, but if it removes or rewrites lines
+  # in an existing test file this job turns red and lists the files, so the PR
+  # has to explain why. Independent of the other jobs and NOT a required check:
+  # it shows on the PR without blocking the merge or the deploy.
+  test-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check for changed tests
+        run: scripts/check-test-changes.sh "origin/${{ github.base_ref }}"

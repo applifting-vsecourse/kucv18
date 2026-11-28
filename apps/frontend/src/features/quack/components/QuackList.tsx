@@ -15,6 +15,8 @@ type QuackListProps = {
   // Decides which quacks show Delete. Hiding the button is only a convenience;
   // the server decides who may delete.
   canDelete?: (quack: Quack) => boolean
+  // Signed in: every quack gets a like button.
+  canLike?: boolean
   // Set when the list is filtered to the current user's quacks.
   isMineOnly?: boolean
   renderThreadLink?: (quackId: string, label: string) => ReactNode
@@ -28,6 +30,7 @@ export function QuackList({
   error,
   search,
   canDelete,
+  canLike,
   isMineOnly,
   renderThreadLink,
   onWriteFirst,
@@ -89,6 +92,7 @@ export function QuackList({
           key={quack.id}
           quack={quack}
           canDelete={canDelete?.(quack) ?? false}
+          canLike={canLike}
           renderThreadLink={renderThreadLink}
         />
       ))}

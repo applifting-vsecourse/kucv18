@@ -49,6 +49,12 @@ export class QuackResponseDto {
   @ApiProperty({ description: 'Number of replies, counted on read' })
   replyCount!: number;
 
+  @ApiProperty({ description: 'Number of likes, counted on read' })
+  likeCount!: number;
+
+  @ApiProperty({ description: 'Whether the signed-in user liked it' })
+  likedByMe!: boolean;
+
   @ApiProperty({
     description:
       'true for a deleted quack that is kept only because it has replies. It carries no content, author or date.',
@@ -77,6 +83,9 @@ export class QuackResponseDto {
         user: null,
         poll: null,
         replyCount: quack.replyCount,
+        // a tombstone carries no likes (docs/adr/0002)
+        likeCount: 0,
+        likedByMe: false,
         isDeleted: true,
         replies,
       };
@@ -101,6 +110,8 @@ export class QuackResponseDto {
       },
       poll: quack.poll ? PollResponseDto.fromDomain(quack.poll) : null,
       replyCount: quack.replyCount,
+      likeCount: quack.likeCount,
+      likedByMe: quack.likedByMe,
       isDeleted: false,
       replies,
     };

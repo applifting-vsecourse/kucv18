@@ -1,5 +1,5 @@
 import { UserRole } from '@/generated/prisma/client';
-import { Mood, Quack } from '@/modules/quack/domain/quack';
+import { LikeState, Mood, Quack } from '@/modules/quack/domain/quack';
 import { QuackRepository } from '@/modules/quack/repositories/quack.repository';
 import { Identity } from '@/shared/auth/domain/identity';
 import {
@@ -104,5 +104,27 @@ export class QuacksService {
       );
     }
     await this.quackRepository.deleteQuack(quackId);
+  }
+
+  // The like always belongs to the session user (cases.md, docs/adr/0002).
+  async likeQuack(user: Identity, quackId: string): Promise<LikeState> {
+    await this.findLikeableQuack(quackId);
+    await this.quackRepository.addLike(quackId, user.id);
+    return this.quackRepository.getLikeState(quackId, user.id);
+  }
+
+  async unlikeQuack(user: Identity, quackId: string): Promise<LikeState> {
+    await this.findLikeableQuack(quackId);
+    await this.quackRepository.removeLike(quackId, user.id);
+    return this.quackRepository.getLikeState(quackId, user.id);
+  }
+
+  // Anyone signed in may like any quack, their own included; a tombstone
+  // only stays so its replies stay readable.
+  private async findLikeableQuack(quackId: string): Promise<Quack> {
+    const quack = await this.quackRepository.findQuackById(quackId);
+    if (!quack) throw new NotFoundException('Quack not found');
+    if (quack.deletedAt) throw new ConflictException('This quack was deleted');
+    return quack;
   }
 }
