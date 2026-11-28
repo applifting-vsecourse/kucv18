@@ -83,8 +83,9 @@ export class QuackResponseDto {
         user: null,
         poll: null,
         replyCount: quack.replyCount,
-        likeCount: quack.likeCount,
-        likedByMe: quack.likedByMe,
+        // a tombstone carries no likes (docs/adr/0002)
+        likeCount: 0,
+        likedByMe: false,
         isDeleted: true,
         replies,
       };

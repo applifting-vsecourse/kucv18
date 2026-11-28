@@ -1,13 +1,13 @@
-import type { LikeState } from "@/features/quack/api/quackSchemas"
+import { api } from "@/lib/api-client"
+
+import { likeStateSchema, type LikeState } from "@/features/quack/api/quackSchemas"
 
 // PUT /quacks/:id/like. Liking twice is a no-op on the server.
-// TODO(likes): stub
-export function likeQuack(_quackId: string): Promise<LikeState> {
-  return Promise.reject(new Error("not implemented"))
+export async function likeQuack(quackId: string): Promise<LikeState> {
+  return likeStateSchema.parse(await api.put(`quacks/${quackId}/like`).json())
 }
 
 // DELETE /quacks/:id/like. Without a like it is a no-op on the server.
-// TODO(likes): stub
-export function unlikeQuack(_quackId: string): Promise<LikeState> {
-  return Promise.reject(new Error("not implemented"))
+export async function unlikeQuack(quackId: string): Promise<LikeState> {
+  return likeStateSchema.parse(await api.delete(`quacks/${quackId}/like`).json())
 }

@@ -73,6 +73,7 @@ function QuacksPage() {
           search={search}
           quacks={quacksQuery.data ?? []}
           canDelete={canDelete}
+          canLike
           renderThreadLink={renderThreadLink}
           isMineOnly={view === "mine"}
           onWriteFirst={() => document.querySelector<HTMLTextAreaElement>("textarea")?.focus()}

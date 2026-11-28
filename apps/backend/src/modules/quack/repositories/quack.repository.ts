@@ -15,7 +15,9 @@ import { Injectable } from '@nestjs/common';
 type PrismaQuackRow = PrismaQuack & {
   user?: PrismaUser;
   poll?: PrismaPollWithCounts | null;
-  _count?: { replies: number };
+  _count?: { replies: number; likes?: number };
+  // only the viewer's own like, if any (see withCounts)
+  likes?: { id: string }[];
   replies?: PrismaQuackRow[];
 };
 
@@ -27,9 +29,9 @@ const mapPrismaQuackToDomain = (quack: PrismaQuackRow): Quack => ({
   parentId: quack.parentId,
   deletedAt: quack.deletedAt,
   replyCount: quack._count?.replies ?? 0,
-  // TODO(likes): stub, counted from the likes table (docs/adr/0002)
-  likeCount: 0,
-  likedByMe: false,
+  // counted on read from the likes table (docs/adr/0002)
+  likeCount: quack._count?.likes ?? 0,
+  likedByMe: (quack.likes?.length ?? 0) > 0,
   createdAt: quack.createdAt,
   updatedAt: quack.updatedAt,
   user: quack.user
@@ -46,6 +48,18 @@ const mapPrismaQuackToDomain = (quack: PrismaQuackRow): Quack => ({
 const withReplyCount = {
   _count: { select: { replies: true } },
 } satisfies Prisma.QuackInclude;
+
+// Reply and like counts, plus the viewer's own like (docs/adr/0002), the
+// same way polls load the viewer's vote.
+type WithCounts = {
+  _count: { select: { replies: true; likes: true } };
+  likes: { where: { userId: string }; select: { id: true } };
+};
+const withCounts = (viewerId: string): WithCounts =>
+  ({
+    _count: { select: { replies: true, likes: true } },
+    likes: { where: { userId: viewerId }, select: { id: true } },
+  }) satisfies Prisma.QuackInclude;
 
 /**
  * If you decide to choose a different ORM or database, you should only need to change the repository files methods implementation.
@@ -66,7 +80,7 @@ export class QuackRepository {
       include: {
         user: true,
         poll: { include: pollInclude(viewerId) },
-        ...withReplyCount,
+        ...withCounts(viewerId),
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -87,7 +101,7 @@ export class QuackRepository {
       include: {
         user: true,
         poll: { include: pollInclude(viewerId) },
-        ...withReplyCount,
+        ...withCounts(viewerId),
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -101,9 +115,9 @@ export class QuackRepository {
       include: {
         user: true,
         poll: { include: pollInclude(viewerId) },
-        ...withReplyCount,
+        ...withCounts(viewerId),
         replies: {
-          include: { user: true, ...withReplyCount },
+          include: { user: true, ...withCounts(viewerId) },
           orderBy: { createdAt: 'asc' },
         },
       },
@@ -141,7 +155,7 @@ export class QuackRepository {
       include: {
         user: true,
         poll: { include: pollInclude(createQuackData.userId) },
-        ...withReplyCount,
+        ...withCounts(createQuackData.userId),
       },
     });
     return mapPrismaQuackToDomain(quack);
@@ -171,6 +185,8 @@ export class QuackRepository {
       if (quack._count.replies > 0) {
         // The poll, its options and votes go with it (onDelete: Cascade).
         await tx.poll.deleteMany({ where: { quackId: id } });
+        // A tombstone carries no likes (docs/adr/0002).
+        await tx.quackLike.deleteMany({ where: { quackId: id } });
         await tx.quack.update({
           where: { id },
           data: { text: null, mood: null, deletedAt: new Date() },
@@ -192,21 +208,27 @@ export class QuackRepository {
     });
   }
 
-  /* eslint-disable @typescript-eslint/no-unused-vars -- stubs until likes are implemented */
-  // Likes (docs/adr/0002). Stubs until likes are implemented.
+  // Likes (docs/adr/0002).
 
-  // Adds the user's like; a second like from the same user is a no-op.
-  async addLike(_quackId: string, _userId: string): Promise<void> {
-    throw new Error('not implemented');
+  // Adds the user's like; a second like from the same user is a no-op. The
+  // unique index decides, so concurrent requests cannot add a second row.
+  async addLike(quackId: string, userId: string): Promise<void> {
+    await this.prisma.quackLike.createMany({
+      data: { quackId, userId },
+      skipDuplicates: true,
+    });
   }
 
   // Removes the user's like, if there is one. Other people's likes stay.
-  async removeLike(_quackId: string, _userId: string): Promise<void> {
-    throw new Error('not implemented');
+  async removeLike(quackId: string, userId: string): Promise<void> {
+    await this.prisma.quackLike.deleteMany({ where: { quackId, userId } });
   }
 
-  async getLikeState(_quackId: string, _viewerId: string): Promise<LikeState> {
-    throw new Error('not implemented');
+  async getLikeState(quackId: string, viewerId: string): Promise<LikeState> {
+    const [likeCount, mine] = await this.prisma.$transaction([
+      this.prisma.quackLike.count({ where: { quackId } }),
+      this.prisma.quackLike.count({ where: { quackId, userId: viewerId } }),
+    ]);
+    return { likeCount, likedByMe: mine > 0 };
   }
-  /* eslint-enable @typescript-eslint/no-unused-vars */
 }

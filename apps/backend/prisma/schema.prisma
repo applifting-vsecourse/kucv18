@@ -48,10 +48,26 @@ model Quack {
   updatedAt DateTime @default(now()) @updatedAt
 
   poll      Poll?
+  likes     QuackLike[]
 
   @@index([userId])
   @@index([parentId])
   @@map("quack")
+}
+
+// One row per like (docs/adr/0002). The count is read from here, never stored.
+model QuackLike {
+  id        String   @id @default(cuid())
+  quack     Quack    @relation(fields: [quackId], references: [id], onDelete: Cascade)
+  quackId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  // one person, one like per quack — enforced by the database
+  @@unique([quackId, userId])
+  @@index([userId])
+  @@map("quack_like")
 }
 
 model Poll {
@@ -157,6 +173,7 @@ model User {
   accounts        Account[]
   quacks          Quack[]
   pollVotes       PollVote[]
+  quackLikes      QuackLike[]
   role            UserRole  @default(user)
   bio             String?   @db.VarChar(160)
   defaultMood     Mood?

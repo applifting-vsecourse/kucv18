@@ -8,7 +8,6 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
 
 // Lower-case and strip diacritics so "kocka" matches "Kočka".
@@ -107,14 +106,25 @@ export class QuacksService {
     await this.quackRepository.deleteQuack(quackId);
   }
 
-  /* eslint-disable @typescript-eslint/no-unused-vars -- stubs until likes are implemented */
   // The like always belongs to the session user (cases.md, docs/adr/0002).
-  async likeQuack(_user: Identity, _quackId: string): Promise<LikeState> {
-    throw new NotImplementedException('not implemented');
+  async likeQuack(user: Identity, quackId: string): Promise<LikeState> {
+    await this.findLikeableQuack(quackId);
+    await this.quackRepository.addLike(quackId, user.id);
+    return this.quackRepository.getLikeState(quackId, user.id);
   }
 
-  async unlikeQuack(_user: Identity, _quackId: string): Promise<LikeState> {
-    throw new NotImplementedException('not implemented');
+  async unlikeQuack(user: Identity, quackId: string): Promise<LikeState> {
+    await this.findLikeableQuack(quackId);
+    await this.quackRepository.removeLike(quackId, user.id);
+    return this.quackRepository.getLikeState(quackId, user.id);
   }
-  /* eslint-enable @typescript-eslint/no-unused-vars */
+
+  // Anyone signed in may like any quack, their own included; a tombstone
+  // only stays so its replies stay readable.
+  private async findLikeableQuack(quackId: string): Promise<Quack> {
+    const quack = await this.quackRepository.findQuackById(quackId);
+    if (!quack) throw new NotFoundException('Quack not found');
+    if (quack.deletedAt) throw new ConflictException('This quack was deleted');
+    return quack;
+  }
 }

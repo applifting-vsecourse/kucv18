@@ -76,6 +76,7 @@ export function QuackThread({ quackId, currentUserId, isAdmin, defaultMood }: Qu
       <QuackItem
         quack={thread}
         canDelete={canDelete(thread)}
+        canLike
       />
 
       <h2 className="mt-6 mb-2 text-lg font-semibold tracking-tight">Replies</h2>
@@ -91,6 +92,7 @@ export function QuackThread({ quackId, currentUserId, isAdmin, defaultMood }: Qu
               key={reply.id}
               quack={reply}
               canDelete={canDelete(reply)}
+              canLike
             />
           ))}
         </div>
