@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { applyLike } from "@/features/quack/api/applyLike"
 
 describe("applyLike", () => {
-  it("adds one when I like (gate check)", () => {
+  it("adds one when I like", () => {
     expect(applyLike({ likeCount: 0, likedByMe: false }, true)).toEqual({
       likeCount: 1,
       likedByMe: true,
